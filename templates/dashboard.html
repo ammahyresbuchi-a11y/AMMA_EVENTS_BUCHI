@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_macros.html" import booking_card, empty %}
+{% block hero %}
+<header class="hero tall event-hero"><div class="wrap">
+  <div class="top">
+    <div class="grow">
+      <small>📅 {{ today()|ldate('%A, %d %B') }}</small>
+      <div class="title">{{ _(shop_name) }}</div>
+    </div>
+    <a class="circle" href="{{ url_for('language') }}" title="{{ _('Language') }}">🌐</a>
+    <a class="circle" href="{{ url_for('more') }}" aria-label="{{ _('More') }}">☰</a>
+  </div>
+  <div class="event-hero-content">
+    <div class="big">{{ _('Everything for your event.') }}</div>
+    <div class="event-art" aria-hidden="true">
+      <svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="110" cy="86" r="73" fill="#F8E8C3" fill-opacity=".08"/>
+        <circle cx="110" cy="86" r="60" stroke="#E8C987" stroke-opacity=".45"/>
+        <path d="M37 69 Q110 14 183 69" stroke="#E8C987" stroke-width="2"/>
+        <path d="M39 69 L110 34 L181 69 L169 77 L154 69 L140 77 L125 69 L110 77 L95 69 L80 77 L66 69 L51 77 Z" fill="#D9B675"/>
+        <path d="M54 77 V136 M166 77 V136" stroke="#E8C987" stroke-width="3"/>
+        <path d="M63 136 V104 Q110 48 157 104 V136" fill="#F8E8C3" fill-opacity=".12" stroke="#E8C987" stroke-width="2"/>
+        <path d="M110 87 V136 M85 136 V114 Q110 91 135 114 V136" stroke="#F2D9A2" stroke-opacity=".8" stroke-width="2"/>
+        <path d="M48 137 H172" stroke="#E8C987" stroke-width="3" stroke-linecap="round"/>
+        <path d="M110 21 V34 M102 24 H118" stroke="#F2D9A2" stroke-width="2" stroke-linecap="round"/>
+        <path d="M31 30 V42 M25 36 H37 M184 28 V40 M178 34 H190 M190 99 V107 M186 103 H194" stroke="#F2D9A2" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="48" cy="105" r="2" fill="#F2D9A2"/><circle cx="174" cy="115" r="2" fill="#F2D9A2"/>
+      </svg>
+    </div>
+  </div>
+</div></header>
+<div class="wrap">
+  <form class="search" action="{{ url_for('bookings') }}">
+    <input name="q" placeholder="{{ _('Search customer, phone, booking #') }}">
+    <button>🔍</button>
+  </form>
+</div>
+{% endblock %}
+{% block content %}
+<a class="card row between daily-link" href="{{ url_for('operations.daily') }}"><strong>{{ _('Daily operations') }}</strong><span aria-hidden="true">›</span></a>
+<div class="tiles dashboard-tiles">
+  <a class="tile big t-peach" href="{{ url_for('bookings', tab='soon') }}">
+    <div>{{ _('Bookings') }}<div class="count">{{ _('{n} starting soon', n=stats.soon) }}</div></div><span class="emoji">🎪</span></a>
+  <a class="tile big t-green" href="{{ url_for('stock.stock') }}">
+    <div>{{ _('Stock') }}<div class="count">{{ _('Check availability') }}</div></div><span class="emoji">⛺</span></a>
+  <a class="tile small t-blue" href="{{ url_for('staff.staff_list') }}">
+    <div>{{ _('Staff') }}<div class="count">{{ _('{a}/{b} in today', a=stats.staff_present, b=stats.staff_total) }}</div></div><span class="emoji">👷</span></a>
+  <a class="tile small t-lilac" href="{{ url_for('stock.damages') }}">
+    <div>{{ _('Damaged') }}<div class="count">{{ _('{n} units', n=stats.open_damages) }}</div></div><span class="emoji">🛠️</span></a>
+  <a class="tile small t-yellow" href="{{ url_for('staff.attendance') }}">
+    <div>{{ _('Attendance') }}<div class="count">{{ _('Mark today') }}</div></div><span class="emoji">✅</span></a>
+</div>
+
+<div class="stats dashboard-stats">
+  <div class="stat hl"><b>{{ stats.on_work }}</b><span>{{ _('On work now') }}</span></div>
+  <div class="stat"><b>{{ stats.balance|money }}</b><span>{{ _('Balance to collect') }}</span></div>
+  <div class="stat"><b>{{ stats.collected|money }}</b><span>{{ _('Collected this month') }}</span></div>
+  <div class="stat"><b>{{ stats.spent|money }}</b><span>{{ _('Spent this month') }}</span></div>
+  <div class="stat"><b>{{ stats.net_cash|money }}</b><span>{{ _('Net cash this month') }}</span></div>
+  {% if stats.refunds_due %}<div class="stat"><b>{{ stats.refunds_due|money }}</b><span>{{ _('Deposits to refund') }}</span></div>{% endif %}
+  <div class="stat"><b>{{ stats.soon }}</b><span>{{ _('Starting soon') }}</span></div>
+</div>
+
+{% if stats.staff_unmarked and stats.staff_total %}
+<a class="card row" href="{{ url_for('staff.attendance') }}"><span style="font-size:1.6rem">⏰</span><div class="grow"><strong>{{ _("Today's attendance not marked") }}</strong><div class="muted">{{ _('{n} staff still to mark', n=stats.staff_unmarked) }}</div></div>›</a>
+{% endif %}
+
+{% if needs_action %}
+<div class="section"><h2>⚠️ {{ _('Needs action') }}</h2></div>
+{% for b in needs_action %}{{ booking_card(b) }}{% endfor %}
+{% endif %}
+
+<div class="dashboard-bookings">
+  <section>
+    <div class="section"><h2>{{ _('Starting soon') }}</h2><a href="{{ url_for('bookings', tab='soon') }}">{{ _('See all') }}</a></div>
+    {% for b in soon %}{{ booking_card(b) }}{% else %}{{ empty('🗓️', _('Nothing starting in the next 3 days')) }}{% endfor %}
+  </section>
+  <section>
+    <div class="section"><h2>{{ _('On work') }}</h2><a href="{{ url_for('bookings', tab='onwork') }}">{{ _('See all') }}</a></div>
+    {% for b in on_work %}{{ booking_card(b) }}{% else %}{{ empty('🚚', _('No events running right now')) }}{% endfor %}
+  </section>
+</div>
+{% endblock %}
