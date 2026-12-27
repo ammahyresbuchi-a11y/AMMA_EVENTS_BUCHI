@@ -54,7 +54,9 @@ Press `Ctrl+C` in the terminal to stop the server.
 The app connects to Supabase from the Flask server using a private PostgreSQL connection URI;
 the Supabase project URL and browser API keys are not database credentials.
 
-1. In Supabase, open **Connect** and copy the **Transaction pooler** URI. Keep its password private.
+1. In Supabase, open your project, click **Connect** at the top, select **Session pooler**, and copy
+   the URI. Keep its password private. Session pooler is the recommended shared-pooler mode for this
+   persistent Flask backend; Transaction pooler is aimed at serverless and edge workloads.
 2. Copy `.env.example` to `.env` and set `SUPABASE_DB_URL` to that URI. `.env` is ignored by Git.
 3. Install dependencies, then run the one-time migration from PowerShell:
 
