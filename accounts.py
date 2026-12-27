@@ -1,6 +1,5 @@
 import re
 import secrets
-import sqlite3
 import time
 from datetime import timedelta
 from urllib.parse import urlsplit
@@ -11,7 +10,7 @@ from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_templat
 from markupsafe import Markup
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from db import commit_changes, get_db
+from db import INTEGRITY_ERRORS, commit_changes, get_db
 from i18n import _
 
 accounts_bp = Blueprint("accounts", __name__)
@@ -148,7 +147,7 @@ def install_accounts(app):
                 (username.strip(), name.strip(), generate_password_hash(password)),
             )
             commit_changes(get_db())
-        except sqlite3.IntegrityError:
+        except INTEGRITY_ERRORS:
             get_db().rollback()
             raise click.ClickException("Username already exists.") from None
         click.echo("Owner created.")
@@ -161,7 +160,7 @@ def install_accounts(app):
         if len(password) < 12:
             raise click.ClickException("Use at least 12 characters for the password.")
         cur = get_db().execute(
-            "UPDATE users SET password_hash=?, session_version=session_version+1 WHERE username=?",
+            "UPDATE users SET password_hash=?, session_version=session_version+1 WHERE LOWER(username)=LOWER(?)",
             (generate_password_hash(password), username.strip()),
         )
         commit_changes(get_db())
@@ -214,7 +213,7 @@ def login():
         if attempt and now - attempt["started_at"] < 900 and attempt["failures"] >= 10:
             flash(_("Too many login attempts. Try again in 15 minutes."), "error")
             return render_template("login.html"), 429
-        user = db.execute("SELECT * FROM users WHERE username=?",
+        user = db.execute("SELECT * FROM users WHERE LOWER(username)=LOWER(?)",
                           (request.form.get("user", "").strip(),)).fetchone()
         password_ok = check_password_hash(user["password_hash"] if user else DUMMY_PASSWORD_HASH,
                                          request.form.get("password", ""))
@@ -313,7 +312,7 @@ def user_form(user_id=None):
                         session["session_version"] = current["session_version"] + 1
                     flash(_("Account saved."), "ok")
                     return redirect(url_for("accounts.users"))
-            except sqlite3.IntegrityError:
+            except INTEGRITY_ERRORS:
                 db.rollback()
                 error = "Username already exists."
         flash(_(error), "error")

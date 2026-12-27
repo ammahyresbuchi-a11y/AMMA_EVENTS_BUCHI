@@ -35,6 +35,9 @@ Cooking moves to Cooking & Catering. Custom categories remain visible and can be
 
 ### Windows (PowerShell)
 
+These commands run the app with its local SQLite database. For Supabase, follow the
+hosted-database steps below instead; migrate before creating any new Supabase users.
+
 ```powershell
 cd C:\rental_shop
 python -m venv venv
@@ -45,6 +48,30 @@ python -m venv venv
 
 Open http://127.0.0.1:5000 and sign in with the Owner account you created.
 Press `Ctrl+C` in the terminal to stop the server.
+
+### Use Supabase for hosted PostgreSQL
+
+The app connects to Supabase from the Flask server using a private PostgreSQL connection URI;
+the Supabase project URL and browser API keys are not database credentials.
+
+1. In Supabase, open **Connect** and copy the **Transaction pooler** URI. Keep its password private.
+2. Copy `.env.example` to `.env` and set `SUPABASE_DB_URL` to that URI. `.env` is ignored by Git.
+3. Install dependencies, then run the one-time migration from PowerShell:
+
+   ```powershell
+   .\venv\Scripts\python.exe -m pip install -r requirements.txt
+   .\venv\Scripts\python.exe migrate_sqlite_to_supabase.py
+   ```
+
+   The command makes a local pre-migration backup under `backups/` and refuses to copy into
+   non-empty Supabase tables. It preserves existing IDs and records; keep the local `rental.db`
+   and backup until you have verified the app and data.
+4. Start the app with `.\venv\Scripts\python.exe app.py`. Existing user accounts are migrated too,
+   so don't run `create-owner` again for this database.
+
+Download backup and automatic daily local backup continue to produce SQLite `.db` snapshots.
+Supabase also offers managed backups according to the project's plan; configure and verify a
+separate backup destination for production.
 
 ### macOS / Linux
 

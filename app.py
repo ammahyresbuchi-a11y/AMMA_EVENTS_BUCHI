@@ -221,9 +221,12 @@ def backup():
     src = get_db()
     tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
     tmp.close()
-    dest = sqlite3.connect(tmp.name)
-    src.backup(dest)
-    dest.close()
+    if core.SUPABASE_DB_URL:
+        core.export_sqlite_backup(src, tmp.name)
+    else:
+        dest = sqlite3.connect(tmp.name)
+        src.backup(dest)
+        dest.close()
     name = f"rental-backup-{datetime.now():%Y%m%d-%H%M}.db"
     return send_file(tmp.name, as_attachment=True, download_name=name)
 
@@ -287,7 +290,7 @@ def item_delete(item_id):
         db.execute("DELETE FROM items WHERE id = ?", (item_id,))
         commit_changes(db)
         flash(_("Item deleted."), "ok")
-    except sqlite3.IntegrityError:
+    except core.INTEGRITY_ERRORS:
         flash(_("Item is used in bookings or damage records and cannot be deleted."), "error")
     return redirect(url_for("items"))
 
@@ -337,7 +340,7 @@ def customer_delete(customer_id):
             flash(_("Customer deleted."), "ok")
         else:
             flash(_("Customer not found."), "error")
-    except sqlite3.IntegrityError:
+    except core.INTEGRITY_ERRORS:
         db.rollback()
         flash(_("Customer has bookings and cannot be deleted."), "error")
     return redirect(url_for("customers"))
@@ -751,9 +754,13 @@ def auto_backup():
         os.makedirs(BACKUP_DIR, exist_ok=True)
         target = os.path.join(BACKUP_DIR, f"rental-{today_s}.db")
         if not os.path.exists(target):
-            dest = sqlite3.connect(target)
-            get_db().backup(dest)
-            dest.close()
+            source = get_db()
+            if core.SUPABASE_DB_URL:
+                core.export_sqlite_backup(source, target)
+            else:
+                dest = sqlite3.connect(target)
+                source.backup(dest)
+                dest.close()
         for old in sorted(f for f in os.listdir(BACKUP_DIR) if f.startswith("rental-"))[:-14]:
             os.remove(os.path.join(BACKUP_DIR, old))
     except OSError:
