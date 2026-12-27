@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill %}
+{% block title %}{{ _('Booking #{n}', n=booking_ref(b.id, b.created_at)) }}{% endblock %}
+{% block subtitle %}<small>{{ b.customer }}</small>{% endblock %}
+{% block back %}<a class="back" href="{{ url_for('bookings') }}">←</a>{% endblock %}
+{% block hero_action %}{% if can('booking_new') %}<a class="circle" href="{{ url_for('booking_new', booking_id=b.id) }}" title="{{ _('Edit') }}">✏️</a>{% endif %}{{ pill(b) }}{% endblock %}
+{% block fab %}{% endblock %}
+{% block content %}
+{% set key = status_info(b)[2] %}
+<div class="card">
+  <strong>{{ b.customer }}</strong>
+  <div class="row mt wrapflex">
+    <a class="btn light sm" href="tel:{{ b.phone }}">📞 {{ b.phone }}</a>
+    <a class="btn light sm" href="https://wa.me/{{ b.phone|replace('+','')|replace(' ','') }}" target="_blank">💬 {{ _('WhatsApp') }}</a>
+  </div>
+  {% if can('invoice') %}
+  <a class="btn block invoice-quick mt" href="{{ url_for('invoice', booking_id=b.id) }}" target="_blank" rel="noopener noreferrer">🧾 {{ _('View invoice') }}</a>
+  {% endif %}
+  {% if b.address %}<div class="muted mt">📍 {{ b.address }}</div>{% endif %}
+  <div class="muted mt">🎉 {{ _(b.event_type) }} · {{ b.start_date|dmy }} → {{ b.end_date|dmy }} ({{ _('{n} days' if t.days > 1 else '{n} day', n=t.days) }})</div>
+  {% if b.notes %}<div class="muted mt">📝 {{ b.notes }}</div>{% endif %}
+</div>
+
+<details class="card booking-actions">
+  <summary>{{ _('More booking actions') }}</summary>
+  <div class="row wrapflex">
+    <a class="btn light sm" href="{{ url_for('changes.history', booking_id=b.id) }}">{{ _('Booking change history') }}</a>
+    {% if can('changes.amend') and b.status not in ('Returned','Cancelled') %}<a class="btn light sm" href="{{ url_for('changes.amend', booking_id=b.id) }}">{{ _('Request amendment') }}</a>{% endif %}
+    {% if can('changes.settlement') and b.status in ('Delivered','WorkDone','Returned') %}<a class="btn light sm" href="{{ url_for('changes.settlement', booking_id=b.id) }}">{{ _('Damage / loss settlement') }}</a>{% endif %}
+  </div>
+</details>
+
+{% if can('booking_status', 'POST') and b.status in ('PendingConfirmation', 'Booked') %}
+<div class="card">
+  {% if b.status == 'PendingConfirmation' %}
+  <p class="muted">{{ _('Stock is reserved while this booking waits for confirmation.') }}</p>
+  <form method="post" action="{{ url_for('booking_status', booking_id=b.id) }}">
+    {{ csrf_input() }}<input type="hidden" name="status" value="Booked">
+    <button class="btn block">{{ _('Confirm booking') }}</button>
+  </form>
+  {% endif %}
+  <form method="post" action="{{ url_for('booking_status', booking_id=b.id) }}" class="mt">
+    {{ csrf_input() }}<input type="hidden" name="status" value="Cancelled">
+    <button class="btn danger block">{{ _('Cancel booking') }}</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="section"><h2>{{ _('Items') }}</h2></div>
+<div class="card">
+  <h3>{{ _('Delivery and returns') }}</h3>
+  {% if b.status == 'Booked' %}<p class="muted">{{ _('Dispatching items starts work in progress.') }}</p>{% endif %}
+  {% if b.status in ('Delivered', 'WorkDone') %}<p class="muted">{{ _('Record all returned and lost quantities to complete the return.') }}</p>{% endif %}
+  {% for line in t.lines %}
+  <div class="mt"><strong>{{ line.name }}</strong><div class="muted">{{ _('Booked: {qty}; sent: {sent}; returned: {returned}; lost: {lost}; out: {out}', qty=line.qty, sent=line.dispatched_qty, returned=line.returned_qty, lost=line.lost_qty, out=line.dispatched_qty-line.returned_qty-line.lost_qty) }}</div></div>
+  {% endfor %}
+  {% if can('operations.movement', 'POST') and b.status in ('Booked', 'Delivered', 'WorkDone') %}
+  <form method="post" action="{{ url_for('operations.movement', booking_id=b.id) }}">
+    {{ csrf_input() }}
+    <label for="movement">{{ _('Delivery / return') }}</label>
+    <select id="movement" name="kind"><option value="dispatch">{{ _('Send items') }}</option><option value="return">{{ _('Receive returned items') }}</option></select>
+    {% for line in t.lines %}
+    <label for="move_{{ line.id }}">{{ line.name }}</label><input id="move_{{ line.id }}" name="move_{{ line.id }}" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
+    {% endfor %}
+    <button class="btn light block mt">{{ _('Save quantities') }}</button>
+  </form>
+  {% endif %}
+</div>
+{% if t.lost_qty %}<p class="muted">{{ _('Settlement includes {n} lost items. They were not physically returned.', n=t.lost_qty) }}</p>{% endif %}
+<div class="card">
+  <table class="lines">
+    <tr><th>{{ _('Item') }}</th><th class="num">{{ _('Qty') }}</th><th class="num">{{ _('Rent') }}</th></tr>
+    {% for l in t.lines %}
+    <tr><td>{{ l.name }}<div class="muted">{{ _('{rate} × {n}d', rate=l.rate|money, n=t.days) }}</div></td><td class="num">{{ l.qty }}</td><td class="num">{{ (l.qty * l.rate * t.days)|money }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+{% if can('booking_charges', 'POST') and b.status == 'Booked' %}
+<div class="card">
+  <h3>{{ _('Booking charges') }}</h3>
+  <p class="muted">{{ _('Add discount, transport, and labour after confirming the booking.') }}</p>
+  <form method="post" action="{{ url_for('booking_charges', booking_id=b.id) }}">
+    {{ csrf_input() }}
+    <div class="grid2">
+      <div><label>{{ _('Discount (₹)') }}</label><input type="number" inputmode="decimal" min="0" step="0.01" name="discount" value="{{ b.discount }}"></div>
+      <div><label>{{ _('Transport charges (₹)') }}</label><input type="number" inputmode="decimal" min="0" step="0.01" name="travel_charge" value="{{ b.travel_charge }}"></div>
+    </div>
+    <label>{{ _('Labour charges (₹)') }}</label><input type="number" inputmode="decimal" min="0" step="0.01" name="labour_charge" value="{{ b.labour_charge }}">
+    <button class="btn light block mt">{{ _('Save charges') }}</button>
+  </form>
+</div>
+{% endif %}
+{% if can('booking_damage_charge', 'POST') and b.status == 'Returned' %}
+<div class="card">
+  <h3>{{ _('Damage charges') }}</h3>
+  <form method="post" action="{{ url_for('booking_damage_charge', booking_id=b.id) }}">
+    {{ csrf_input() }}
+    <label>{{ _('Damage charges (₹)') }}</label><input type="number" inputmode="decimal" min="0" step="0.01" name="damage_charge" value="{{ b.damage_charge }}">
+    <button class="btn light block mt">{{ _('Save damage charges') }}</button>
+  </form>
+</div>
+{% endif %}
+
+{% if can('invoice') %}
+<div class="section"><h2>{{ _('Bill') }}</h2><a href="{{ url_for('invoice', booking_id=b.id) }}" target="_blank">🧾 {{ _('Invoice') }}</a></div>
+<div class="card">
+  <table class="lines">
+    {% if t.cancelled %}
+    <tr><td>{{ _('Cancellation fee') }}</td><td class="num">{{ t.cancel_fee|money }}</td></tr>
+    {% else %}
+    <tr><td>{{ _('Rent') }}</td><td class="num">{{ t.rent|money }}</td></tr>
+    {% if t.discount %}<tr><td>{{ _('Discount') }}</td><td class="num">-{{ ([t.discount, t.rent]|min)|money }}</td></tr>{% endif %}
+    {% if t.deposit %}<tr><td>{{ _('Legacy refundable deposit') }}{% if t.deposit_returned %} ({{ _('returned separately') }}){% endif %}</td><td class="num">{{ t.deposit|money }}</td></tr>{% endif %}
+    {% if t.travel %}<tr><td>{{ _('Transport charges') }}</td><td class="num">{{ t.travel|money }}</td></tr>{% endif %}
+    {% if t.labour %}<tr><td>{{ _('Labour charges') }}</td><td class="num">{{ t.labour|money }}</td></tr>{% endif %}
+    {% if t.damage %}<tr><td>{{ _('Damage charges') }}</td><td class="num">{{ t.damage|money }}</td></tr>{% endif %}
+    {% endif %}
+    <tr class="total"><td>{{ _('Total bill') }}</td><td class="num">{{ t.total|money }}</td></tr>
+    <tr><td>{{ _('Amount paid') }}</td><td class="num">{{ t.paid|money }}</td></tr>
+    {% if t.refunded %}<tr><td>{{ _('Refunded') }}</td><td class="num">-{{ t.refunded|money }}</td></tr>{% endif %}
+    <tr class="total"><td>{{ _('Refund due') if t.balance < 0 else _('Pending amount') }}</td><td class="num" style="color:{{ 'var(--red)' if t.balance > 0 else 'var(--green)' }}">{{ t.balance|abs|money }}</td></tr>
+  </table>
+  {% if t.cancelled and can('booking_cancel_fee', 'POST') %}
+  <form method="post" action="{{ url_for('booking_cancel_fee', booking_id=b.id) }}" class="mt">
+    {{ csrf_input() }}
+    <label style="margin-top:0">{{ _('Cancellation fee kept by shop (₹)') }}</label>
+    <div class="grid2"><input type="number" inputmode="decimal" min="0" step="0.01" name="cancel_fee" value="{{ t.cancel_fee }}">
+      <button class="btn light">{{ _('Save') }}</button></div>
+    <div class="muted mt">{{ _('Anything paid above this is shown as a refund due. Record the refund below as "Deposit refund".') }}</div>
+  </form>
+  {% endif %}
+</div>
+
+<div class="section"><h2>{{ _('Payments') }}</h2></div>
+<div class="card">
+  {% for p in t.payments %}<div class="row between" style="padding:4px 0"><span>{{ p.paid_on|dmy }} · {{ _(p.kind) }} · {{ _(p.method) }}{% if p.reference %} · {{ p.reference }}{% endif %}</span><b>{{ p.amount|money }}</b><a href="{{ url_for('operations.receipt', payment_id=p.id) }}">{{ _('Receipt') }}</a></div>{% else %}<div class="muted">{{ _('No payments yet') }}</div>{% endfor %}
+  {% if can('booking_payment', 'POST') %}<form method="post" action="{{ url_for('booking_payment', booking_id=b.id) }}" class="mt">
+    {{ csrf_input() }}
+    <div class="grid2">
+      <input type="number" inputmode="decimal" name="amount" min="0.01" step="0.01" placeholder="{{ _('Amount ₹') }}" required>
+      <select name="kind">{% for k in kinds %}<option value="{{ k }}">{{ _(k) }}</option>{% endfor %}</select>
+    </div>
+    <label for="method">{{ _('Payment method') }}</label>
+    <select id="method" name="method">{% for method in ['Cash','UPI','Bank'] %}<option value="{{ method }}">{{ _(method) }}</option>{% endfor %}</select>
+    <label for="reference">{{ _('Reference (required for UPI / Bank)') }}</label><input id="reference" name="reference" maxlength="120">
+    <button class="btn light block mt">{{ _('Add payment') }}</button>
+  </form>{% endif %}
+</div>
+{% for refund in refunds %}
+<div class="card">
+  <strong>{{ _('Refund request #{n}', n=refund.id) }}</strong> · {{ refund.amount|money }} · {{ _(refund.status) }}
+  <div class="muted">{{ _(refund.method) }}{% if refund.reference %} · {{ refund.reference }}{% endif %}</div>
+  {% if refund.status == 'Pending' and can('operations.review_refund', 'POST') %}
+  <form method="post" action="{{ url_for('operations.review_refund', refund_id=refund.id) }}" class="row wrapflex mt">
+    {{ csrf_input() }}<button class="btn" name="decision" value="approve">{{ _('Approve refund') }}</button><button class="btn danger" name="decision" value="reject">{{ _('Reject') }}</button>
+  </form>
+  {% endif %}
+</div>
+{% endfor %}
+{% endif %}
+
+{% if t.damages or (can('stock.damage_new') and b.status in ('Delivered','WorkDone','Returned')) %}
+<div class="section"><h2>{{ _('Damages') }}</h2>{% if can('stock.damage_new') and b.status in ('Delivered','WorkDone','Returned') %}<a href="{{ url_for('stock.damage_new', booking_id=b.id) }}">＋ {{ _('Report') }}</a>{% endif %}</div>
+{% for d in t.damages %}
+<div class="card row between"><div><strong>{{ d.name }} × {{ d.qty }}</strong><div class="muted">{{ _(d.kind) }}{% if d.note %} · {{ d.note }}{% endif %}</div></div><b>{{ d.charge|money }}</b></div>
+{% endfor %}
+{% endif %}
+
+<div class="section"><h2>{{ _('Work assignments') }}</h2></div>
+<div class="card">
+  {% for assignment in assignments %}
+  <div class="row between mt">
+    <div class="grow"><strong>{{ assignment.name }}</strong> · {{ _(assignment.status) }}<div class="muted">{{ assignment.task }}</div></div>
+    {% if can('accounts.unassign', 'POST') %}<form method="post" action="{{ url_for('accounts.unassign', assignment_id=assignment.id) }}">{{ csrf_input() }}<button class="btn danger sm">{{ _('Remove') }}</button></form>{% endif %}
+  </div>
+  {% else %}<div class="muted">{{ _('No work assigned yet.') }}</div>{% endfor %}
+  {% if can('accounts.assign', 'POST') %}
+  <form method="post" action="{{ url_for('accounts.assign', booking_id=b.id) }}">
+    {{ csrf_input() }}
+    <label for="worker">{{ _('Staff / worker account') }}</label>
+    <select id="worker" name="user_id" required><option value="">{{ _('Select account') }}</option>{% for worker in workers %}<option value="{{ worker.id }}">{{ worker.name }} · {{ _(worker.role) }}</option>{% endfor %}</select>
+    <label for="task">{{ _('Task') }}</label><textarea id="task" name="task" required maxlength="500" rows="2"></textarea>
+    <button class="btn light block mt">{{ _('Assign work') }}</button>
+  </form>
+  {% endif %}
+</div>
+{% if can('booking_delete', 'POST') %}<form method="post" action="{{ url_for('booking_delete', booking_id=b.id) }}" onsubmit="return confirm({{ _('Delete this booking permanently?')|tojson|forceescape }})" class="noprint">
+  {{ csrf_input() }}
+  <button class="btn danger block">{{ _('Delete booking') }}</button>
+</form>{% endif %}
+{% endblock %}
