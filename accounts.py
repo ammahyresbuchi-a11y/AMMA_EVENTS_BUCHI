@@ -233,8 +233,10 @@ def login():
         db.execute(
             """INSERT INTO login_attempts (address,failures,started_at) VALUES (?,1,?)
                ON CONFLICT(address) DO UPDATE SET
-               failures=CASE WHEN ?-started_at >= 900 THEN 1 ELSE failures+1 END,
-               started_at=CASE WHEN ?-started_at >= 900 THEN ? ELSE started_at END""",
+               failures=CASE WHEN ?-login_attempts.started_at >= 900
+                             THEN 1 ELSE login_attempts.failures+1 END,
+               started_at=CASE WHEN ?-login_attempts.started_at >= 900
+                               THEN ? ELSE login_attempts.started_at END""",
             (address, now, now, now, now),
         )
         commit_changes(db)
