@@ -6,6 +6,10 @@ from unittest.mock import patch
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
+os.environ["PYTHON_DOTENV_DISABLED"] = "1"
+os.environ.pop("SUPABASE_DB_URL", None)
+os.environ.pop("DATABASE_URL", None)
+
 
 class AccountTests(unittest.TestCase):
     @classmethod

@@ -55,6 +55,13 @@ class PostgresAdapterTests(unittest.TestCase):
         self.assertNotIn("AUTOINCREMENT", db.POSTGRES_SCHEMA)
         self.assertNotIn("COLLATE NOCASE", db.POSTGRES_SCHEMA)
 
+    def test_row_factory_handles_statements_without_result_columns(self):
+        class NoResultCursor:
+            description = None
+
+        make_row = db._indexed_row(NoResultCursor())
+        self.assertEqual(make_row((1, 2)), (1, 2))
+
 
 if __name__ == "__main__":
     unittest.main()

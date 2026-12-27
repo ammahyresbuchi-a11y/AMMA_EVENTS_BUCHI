@@ -8,6 +8,10 @@ from unittest.mock import patch
 from flask.testing import FlaskClient
 from werkzeug.security import generate_password_hash
 
+os.environ["PYTHON_DOTENV_DISABLED"] = "1"
+os.environ.pop("SUPABASE_DB_URL", None)
+os.environ.pop("DATABASE_URL", None)
+
 
 class AuthenticatedClient(FlaskClient):
     def open(self, *args, **kwargs):

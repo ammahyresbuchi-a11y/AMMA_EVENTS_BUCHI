@@ -194,6 +194,8 @@ class IndexedRow(dict):
 
 
 def _indexed_row(cursor):
+    if cursor.description is None:
+        return lambda values: values
     names = [column.name for column in cursor.description]
     return lambda values: IndexedRow(zip(names, values))
 
