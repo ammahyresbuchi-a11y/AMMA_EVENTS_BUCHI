@@ -20,7 +20,7 @@ class AccountTests(unittest.TestCase):
         import app
         import db
 
-        cls.app, cls.db = app.app, db
+        cls.app_module, cls.app, cls.db = app, app.app, db
         cls.app.config.update(TESTING=True)
         cls.db_patch = patch.object(db, "DB_PATH", os.environ["RENTAL_DB"])
         cls.db_patch.start()
@@ -62,6 +62,14 @@ class AccountTests(unittest.TestCase):
                 (self.booking_id,),
             )
             db.commit()
+
+    def test_vercel_skips_ephemeral_local_backup(self):
+        with tempfile.TemporaryDirectory() as backup_dir, \
+                patch.object(self.app_module, "BACKUP_DIR", backup_dir), \
+                patch.object(self.app_module, "_last_backup_day", None), \
+                patch.dict(os.environ, {"VERCEL": "1"}):
+            self.assertEqual(self.client.get("/login").status_code, 200)
+            self.assertEqual(os.listdir(backup_dir), [])
 
     def as_role(self, role, client=None):
         client = client or self.client

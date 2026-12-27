@@ -733,11 +733,15 @@ BACKUP_DIR = os.environ.get("BACKUP_DIR", os.path.join(os.path.dirname(os.path.a
 _last_backup_day = None
 
 
+def is_vercel_runtime():
+    return os.environ.get("VERCEL") == "1" or bool(os.environ.get("VERCEL_ENV"))
+
+
 @app.before_request
 def auto_backup():
     global _last_backup_day
     today_s = date.today().isoformat()
-    if _last_backup_day == today_s or request.endpoint == "static":
+    if is_vercel_runtime() or _last_backup_day == today_s or request.endpoint == "static":
         return
     _last_backup_day = today_s
     try:
@@ -757,6 +761,8 @@ def auto_backup():
         pass
 
 
+if is_vercel_runtime() and not core.SUPABASE_DB_URL:
+    raise RuntimeError("Set SUPABASE_DB_URL for Vercel; local SQLite is not persistent there.")
 core.init_db()
 bootstrap_owner(app, os.environ.get("APP_USER", "admin"), os.environ.get("APP_PASSWORD", ""))
 

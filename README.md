@@ -75,6 +75,33 @@ Download backup and automatic daily local backup continue to produce SQLite `.db
 Supabase also offers managed backups according to the project's plan; configure and verify a
 separate backup destination for production.
 
+## Deploy to Vercel
+
+The Flask application is the root-level `app.py`; Vercel detects it as a Python WSGI app.
+The deployment uses Supabase for persistent data. Vercel's function filesystem is temporary,
+so local SQLite files and the app's automatic daily backup are not used there.
+
+1. In Vercel, create a project by importing `ammahyresbuchi-a11y/AMMA_EVENTS` from GitHub.
+   Keep the root directory at the repository root and the production branch set to `main`.
+2. Before deploying, add these environment variables in **Project Settings > Environment Variables**
+   for **Production**:
+   - `SUPABASE_DB_URL`: copy the **Transaction pooler** URI from Supabase **Connect**. Use the
+     URI as supplied (typically port `6543`); do not reuse the local Session pooler URI unchanged.
+     The app disables prepared statements for this connection mode.
+   - `SECRET_KEY`: a stable, private random value. Generate one locally with
+     `.\venv\Scripts\python.exe -c "import secrets; print(secrets.token_hex(32))"` and paste the output into Vercel.
+   - `COOKIE_SECURE`: set to `1`.
+   - `SHOP_NAME`, `SHOP_ADDRESS`, and `SHOP_PHONE` are optional presentation settings.
+3. Keep production database credentials out of Preview deployments. If you later need Preview
+   deployments, use a separate staging Supabase project and its own environment variables.
+4. Deploy and wait for Vercel to finish the build. Open the generated `*.vercel.app` URL and sign in
+   with the existing app account. Do not rerun the SQLite migration or create another Owner; the
+   Supabase database already contains the migrated users and business data.
+5. To use a custom domain, add it under the Vercel project's **Settings > Domains**.
+
+Use Supabase's managed backups or a separate off-site backup process for production. Vercel's
+temporary function filesystem is not a durable backup location.
+
 ### macOS / Linux
 
 ```
