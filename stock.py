@@ -1,9 +1,9 @@
 import math
-from datetime import date
+from datetime import date, timedelta
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from db import ITEM_CATEGORIES, OUT_STATUSES, booked_qty, commit_changes, damaged_open, get_db, parse_date
+from db import ITEM_CATEGORIES, OUT_STATUSES, commit_changes, get_db, parse_date
 from i18n import _
 
 stock_bp = Blueprint("stock", __name__)
@@ -19,23 +19,72 @@ def stock():
     if not start or not end or end < start:
         flash(_("End date must be on or after start date."), "error")
         start_s = end_s = today
+        start = end = date.today()
+    items = db.execute("SELECT * FROM items ORDER BY category, name").fetchall()
+    booking_rows = db.execute(
+        """SELECT bi.item_id,b.start_date,b.end_date,b.status,
+                  bi.qty-bi.returned_qty-bi.lost_qty AS reserved,
+                  bi.dispatched_qty-bi.returned_qty-bi.lost_qty AS out_qty,
+                  bi.qty-bi.dispatched_qty AS pending
+           FROM booking_items bi JOIN bookings b ON b.id=bi.booking_id
+           WHERE b.status IN ('PendingConfirmation','Booked','Delivered','WorkDone')"""
+    ).fetchall()
+    spans_by_item = {}
+    for row in booking_rows:
+        first, last = row["start_date"], row["end_date"]
+        if row["status"] in OUT_STATUSES:
+            first, last = min(first, today), max(last, today)
+        if first <= end_s and last >= start_s:
+            spans_by_item.setdefault(row["item_id"], []).append(
+                (first, last, row["reserved"], row["out_qty"], row["pending"], row["status"]))
+    damaged_by_item = {
+        row["item_id"]: row["qty"]
+        for row in db.execute(
+            "SELECT item_id,SUM(qty) AS qty FROM damages WHERE status='Open' GROUP BY item_id"
+        ).fetchall()
+    }
+
+    def peak(spans, quantity_index):
+        highest = 0
+        day = start
+        while day <= end:
+            current = day.isoformat()
+            highest = max(highest, sum(
+                span[quantity_index] for span in spans if span[0] <= current <= span[1]))
+            day += timedelta(days=1)
+        return highest
+
     rows = []
-    for i in db.execute("SELECT * FROM items ORDER BY category, name").fetchall():
+    for i in items:
         # Everything below is for the selected dates (peak on any single day).
-        booked = booked_qty(db, i["id"], start_s, end_s, quantity="pending")
-        on_rent = booked_qty(db, i["id"], start_s, end_s, statuses=OUT_STATUSES, quantity="out")
-        taken = booked_qty(db, i["id"], start_s, end_s)
-        damaged = damaged_open(db, i["id"])
+        spans = spans_by_item.get(i["id"], [])
+        booked = peak(spans, 4)
+        on_rent = peak([span for span in spans if span[5] in OUT_STATUSES], 3)
+        taken = peak(spans, 2)
+        damaged = damaged_by_item.get(i["id"], 0)
         rows.append({"i": i, "booked": booked, "on_rent": on_rent, "taken": taken,
                      "damaged": damaged, "free": i["total_qty"] - damaged - taken})
-    pending = db.execute(
-        """SELECT b.id, b.created_at, b.end_date, b.start_date, c.name AS customer, c.phone,
-                  GROUP_CONCAT(i.name || ' × ' || (bi.dispatched_qty-bi.returned_qty-bi.lost_qty), ', ') AS items,
-                  SUM(bi.dispatched_qty-bi.returned_qty-bi.lost_qty) AS qty
+    pending_rows = db.execute(
+        """SELECT b.id, b.created_at, b.end_date, b.start_date,
+                  c.name AS customer, c.phone, i.name AS item_name,
+                  bi.dispatched_qty-bi.returned_qty-bi.lost_qty AS item_qty
            FROM bookings b JOIN customers c ON c.id = b.customer_id
            JOIN booking_items bi ON bi.booking_id = b.id JOIN items i ON i.id = bi.item_id
            WHERE b.status IN ('Delivered', 'WorkDone') AND bi.dispatched_qty>bi.returned_qty+bi.lost_qty
-           GROUP BY b.id ORDER BY b.end_date""").fetchall()
+           ORDER BY b.end_date,b.id""").fetchall()
+    pending_by_booking = {}
+    for row in pending_rows:
+        booking = pending_by_booking.setdefault(row["id"], {
+            "id": row["id"], "created_at": row["created_at"], "end_date": row["end_date"],
+            "start_date": row["start_date"], "customer": row["customer"], "phone": row["phone"],
+            "items": [], "qty": 0,
+        })
+        booking["items"].append(f'{row["item_name"]} × {row["item_qty"]}')
+        booking["qty"] += row["item_qty"]
+    pending = [
+        {**booking, "items": ", ".join(booking["items"])}
+        for booking in pending_by_booking.values()
+    ]
     summary = {
         "total": sum(r["i"]["total_qty"] for r in rows),
         "free": sum(max(r["free"], 0) for r in rows),

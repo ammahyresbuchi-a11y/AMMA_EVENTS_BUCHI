@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#17382a">
 <title>{% block page_title %}{{ _(shop_name) }}{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='20261219-eco-3') }}">
-<script src="{{ url_for('static', filename='forms.js', v='20261219-stock-check-1') }}" defer></script>
+<script src="{{ url_for('static', filename='forms.js', v='20261227-navigation-1') }}" defer></script>
 {% if live_enabled %}<script src="{{ url_for('static', filename='live.js') }}" defer></script>{% endif %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -14,7 +14,8 @@
 {% block hero %}
 <header class="hero"><div class="wrap">
   <div class="top">
-    {% block back %}<a class="back" href="javascript:history.back()">←</a>{% endblock %}
+    {% block back %}<a class="back" href="{{ url_for('dashboard') }}" data-history-back
+                       aria-label="{{ _('Go back') }}">←</a>{% endblock %}
     <div class="grow"><div class="title">{% block title %}{{ _(shop_name) }}{% endblock %}</div>
       {% block subtitle %}{% endblock %}</div>
     {% block hero_action %}{% endblock %}

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import pill %}
-{% block title %}{{ _('Booking #{n}', n=booking_ref(b.id, b.created_at)) }}{% endblock %}
+{% block title %}{{ _('Booking {n}', n=booking_ref(b.id, b.created_at)) }}_{{ b.customer }}{% endblock %}
 {% block subtitle %}<small>{{ b.customer }}</small>{% endblock %}
 {% block back %}<a class="back" href="{{ url_for('bookings') }}">←</a>{% endblock %}
 {% block hero_action %}{% if can('booking_new') %}<a class="circle" href="{{ url_for('booking_new', booking_id=b.id) }}" title="{{ _('Edit') }}">✏️</a>{% endif %}{{ pill(b) }}{% endblock %}

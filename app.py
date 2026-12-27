@@ -12,7 +12,8 @@ import db as core
 from accounts import allowed, bootstrap_owner, install_accounts
 from i18n import LANGS, _, fmt_date, get_lang
 from db import (EVENT_TYPES, EXPENSE_CATEGORIES, PAYMENT_KINDS, STATUS_TABS, STATUSES, commit_changes,
-                STOCK_PURCHASE, available_qty, booking_reference, booking_totals, get_db, month_finance, parse_date,
+                STOCK_PURCHASE, available_qty, booking_reference, booking_summaries, booking_totals, get_db,
+                month_finance, parse_date,
                 parse_month, shift_month, status_info)
 from staff import staff_bp
 from stock import stock_bp
@@ -77,26 +78,15 @@ def ldate(d, pattern):
 
 
 def booking_rows(where="", args=()):
-    db = get_db()
-    rows = db.execute(
-        f"""SELECT b.*, c.name AS customer, c.phone FROM bookings b
-            JOIN customers c ON c.id = b.customer_id {where}
-            ORDER BY b.start_date""",
-        args,
-    ).fetchall()
-    result = []
-    for r in rows:
-        d = dict(r)
-        d["balance"] = booking_totals(db, r["id"])["balance"]
-        result.append(d)
-    return result
+    return booking_summaries(get_db(), where, args)
 
 
 @app.route("/")
 def dashboard():
     db = get_db()
     month = date.today().strftime("%Y-%m")
-    active = [b for b in booking_rows()
+    rows = booking_rows()
+    active = [b for b in rows
               if b["status"] != "Cancelled" and status_info(b)[2] != "done"]
     by_key = {}
     for b in active:
@@ -105,11 +95,10 @@ def dashboard():
                     + by_key.get("overdue", []) + by_key.get("payment", []))
     soon = by_key.get("soon", [])
     on_work = by_key.get("onwork", []) + by_key.get("workdone", [])
-    totals = [(b, booking_totals(db, b["id"])) for b in booking_rows()]
-    balance_due = sum(max(t["balance"], 0) for b, t in totals)
-    refunds_due = sum(-t["balance"] for b, t in totals
-                      if b["status"] in ("Returned", "Cancelled") and t["balance"] < 0)
-    fin = month_finance(db, month)
+    balance_due = sum(max(b["balance"], 0) for b in rows)
+    refunds_due = sum(-b["balance"] for b in rows
+                      if b["status"] in ("Returned", "Cancelled") and b["balance"] < 0)
+    fin = month_finance(db, month, rows)
     stats = {
         "soon": (len(soon) + len(by_key.get("today", [])) + len(by_key.get("pending", []))
                  + len(by_key.get("confirmation", []))),
@@ -147,15 +136,16 @@ def more():
 def finance():
     db = get_db()
     month = parse_month(request.args.get("month"))
-    totals = [(b, booking_totals(db, b["id"])) for b in booking_rows()]
+    rows = booking_rows()
     by_category = db.execute(
         "SELECT category, SUM(amount) AS total FROM expenses WHERE paid_on LIKE ? "
         "GROUP BY category ORDER BY total DESC", (month + "%",)).fetchall()
     return render_template(
-        "finance.html", month=month, f=month_finance(db, month), by_category=by_category,
+        "finance.html", month=month, f=month_finance(db, month, rows), by_category=by_category,
         prev_month=shift_month(month, -1), next_month=shift_month(month, 1),
-        to_collect=sum(max(t["balance"], 0) for b, t in totals),
-        to_refund=sum(-t["balance"] for b, t in totals if b["status"] in ("Returned", "Cancelled") and t["balance"] < 0),
+        to_collect=sum(max(b["balance"], 0) for b in rows),
+        to_refund=sum(-b["balance"] for b in rows
+                      if b["status"] in ("Returned", "Cancelled") and b["balance"] < 0),
     )
 
 

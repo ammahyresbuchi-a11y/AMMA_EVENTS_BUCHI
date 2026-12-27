@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ _('Booking change history') }} · #{{ booking_reference }}{% endblock %}
+{% block title %}{{ _('Booking change history') }} · {{ booking_reference }}{% endblock %}
 {% block fab %}{% endblock %}
 {% macro show_state(value) %}
   <div class="muted">{{ value.booking.start_date|dmy('%d %b %Y') }} → {{ value.booking.end_date|dmy('%d %b %Y') }}</div>

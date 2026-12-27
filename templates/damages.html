@@ -11,7 +11,7 @@
 <div class="card">
   <div class="row between"><strong>{{ d.item }} × {{ d.qty }}</strong>
     <span class="pill {{ {'Open': 'red', 'Repaired': 'green', 'Written off': 'grey'}[d.status] }}">{{ _(d.status) }}</span></div>
-  <div class="muted mt">{{ _(d.kind) }} · {{ d.reported_on|dmy }}{% if d.bid %} · <a style="color:var(--primary)" href="{{ url_for('booking_view', booking_id=d.bid) }}">#{{ booking_ref(d.bid, d.booking_created_at) }} {{ d.customer }}</a>{% endif %}{% if d.charge %} · {{ _('charged {amt}', amt=d.charge|money) }}{% endif %}</div>
+  <div class="muted mt">{{ _(d.kind) }} · {{ d.reported_on|dmy }}{% if d.bid %} · <a style="color:var(--primary)" href="{{ url_for('booking_view', booking_id=d.bid) }}">{{ booking_ref(d.bid, d.booking_created_at) }}_{{ d.customer }}</a>{% endif %}{% if d.charge %} · {{ _('charged {amt}', amt=d.charge|money) }}{% endif %}</div>
   {% if d.note %}<div class="muted">📝 {{ d.note }}</div>{% endif %}
   {% if d.status == 'Open' and can('stock.damage_resolve', 'POST') %}
   <div class="row mt">

@@ -705,6 +705,51 @@ def booking_totals(db, booking_id):
     }
 
 
+def booking_summaries(db, where="", args=()):
+    rows = db.execute(
+        f"""SELECT b.*, c.name AS customer, c.phone,
+                   COALESCE(item_totals.rate_per_day, 0) AS rate_per_day,
+                   COALESCE(item_totals.deposit_total, 0) AS deposit_total,
+                   COALESCE(damage_totals.damage_total, 0) AS damage_total,
+                   COALESCE(payment_totals.paid, 0) AS paid,
+                   COALESCE(payment_totals.refunded, 0) AS refunded
+            FROM bookings b JOIN customers c ON c.id=b.customer_id
+            LEFT JOIN (
+                SELECT booking_id, SUM(qty*rate) AS rate_per_day,
+                       SUM(qty*deposit) AS deposit_total
+                FROM booking_items GROUP BY booking_id
+            ) item_totals ON item_totals.booking_id=b.id
+            LEFT JOIN (
+                SELECT booking_id, SUM(charge) AS damage_total
+                FROM damages GROUP BY booking_id
+            ) damage_totals ON damage_totals.booking_id=b.id
+            LEFT JOIN (
+                SELECT booking_id,
+                       SUM(CASE WHEN kind!='Deposit refund' THEN amount ELSE 0 END) AS paid,
+                       SUM(CASE WHEN kind='Deposit refund' THEN amount ELSE 0 END) AS refunded
+                FROM payments GROUP BY booking_id
+            ) payment_totals ON payment_totals.booking_id=b.id
+            {where} ORDER BY b.start_date""",
+        args,
+    ).fetchall()
+    summaries = []
+    for row in rows:
+        summary = dict(row)
+        rent = row["rate_per_day"] * rental_days(
+            parse_date(row["start_date"]), parse_date(row["end_date"]))
+        charges = (max(rent - row["discount"], 0) + row["damage_total"] + row["damage_charge"]
+                   + row["travel_charge"] + row["labour_charge"])
+        cancelled = row["status"] == "Cancelled"
+        if cancelled:
+            charges = row["cancel_fee"]
+        total = charges if cancelled else charges + (
+            0 if row["status"] == "Returned" else row["deposit_total"])
+        summary["charges"] = charges
+        summary["balance"] = total - (row["paid"] - row["refunded"])
+        summaries.append(summary)
+    return summaries
+
+
 # ---------- Staff ----------
 def salary_summary(db, staff, month):
     y, m = map(int, month.split("-"))
@@ -734,17 +779,16 @@ def salary_summary(db, staff, month):
 
 
 # ---------- Finance ----------
-def month_finance(db, month):
+def month_finance(db, month, bookings=None):
     """Money in/out for a calendar month (YYYY-MM)."""
     like = month + "%"
     received = db.execute(
         "SELECT COALESCE(SUM(CASE WHEN kind='Deposit refund' THEN -amount ELSE amount END), 0) "
         "FROM payments WHERE paid_on LIKE ?", (like,)).fetchone()[0]
     # Rental income is booked in the month the event starts; deposits are not income.
-    revenue = 0
-    for b in db.execute("SELECT id FROM bookings WHERE start_date LIKE ?",
-                        (like,)).fetchall():
-        revenue += booking_totals(db, b["id"])["charges"]
+    if bookings is None:
+        bookings = booking_summaries(db, "WHERE b.start_date LIKE ?", (like,))
+    revenue = sum(b["charges"] for b in bookings if b["start_date"].startswith(like))
     shop_expenses = db.execute(
         "SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE paid_on LIKE ?", (like,)).fetchone()[0]
     salaries = db.execute(

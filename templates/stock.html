@@ -44,7 +44,7 @@
 <div class="section"><h2>{{ _('Pending returns') }}</h2></div>
 {% for p in pending %}
 <a class="card" href="{{ url_for('booking_view', booking_id=p.id) }}">
-  <div class="row between"><strong>#{{ booking_ref(p.id, p.created_at) }} · {{ p.customer }}</strong>
+  <div class="row between"><strong>{{ booking_ref(p.id, p.created_at) }}_{{ p.customer }}</strong>
     {% if p.end_date < today %}<span class="pill red">{{ _('Overdue') }}</span>{% else %}<span class="pill blue">{{ _('Return by') }} {{ p.end_date|dmy }}</span>{% endif %}</div>
   <div class="muted">{{ p.items }}{% if p.phone %} · {{ p.phone }}{% endif %}</div>
 </a>

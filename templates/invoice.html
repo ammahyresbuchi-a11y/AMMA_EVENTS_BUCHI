@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}{{ _('Rental bill #{n}', n=booking_ref(b.id, b.created_at)) }}{% endblock %}
+{% block title %}{{ _('Rental bill {n}', n=booking_ref(b.id, b.created_at)) }}_{{ b.customer }}{% endblock %}
 {% block fab %}{% endblock %}
 {% block content %}
 <div class="card invoice">
   {% set period = _('{a} to {b}', a=b.start_date|dmy('%d %b %Y'), b=b.end_date|dmy('%d %b %Y')) %}
-  {% set share_message = _(shop_name) ~ ' · ' ~ _('Rental bill #{n}', n=booking_ref(b.id, b.created_at)) ~ ' · ' ~ b.customer ~ ' · ' ~ period ~ ' · ' ~ _('Total bill') ~ ': ' ~ (t.total|money) ~ ' · ' ~ _('Amount paid') ~ ': ' ~ (t.paid|money) ~ ' · ' ~ (_('Pending amount') if t.balance >= 0 else _('Refund due')) ~ ': ' ~ (t.balance|abs|money) %}
+  {% set share_message = _(shop_name) ~ ' · ' ~ _('Rental bill {n}', n=booking_ref(b.id, b.created_at)) ~ '_' ~ b.customer ~ ' · ' ~ period ~ ' · ' ~ _('Total bill') ~ ': ' ~ (t.total|money) ~ ' · ' ~ _('Amount paid') ~ ': ' ~ (t.paid|money) ~ ' · ' ~ (_('Pending amount') if t.balance >= 0 else _('Refund due')) ~ ': ' ~ (t.balance|abs|money) %}
   <div class="invoice-toolbar noprint">
     <div class="invoice-language row wrapflex" aria-label="{{ _('Invoice language') }}">
       <strong>{{ _('Language') }}:</strong>
@@ -24,7 +24,7 @@
       <div class="muted">{{ shop_address }}{% if shop_phone %}<br>{{ _('Phone') }}: {{ shop_phone }}{% endif %}</div>
     </div>
     <div class="invoice-reference">
-      <strong>{{ _('Rental bill #{n}', n=booking_ref(b.id, b.created_at)) }}</strong>
+      <strong>{{ _('Rental bill {n}', n=booking_ref(b.id, b.created_at)) }}_{{ b.customer }}</strong>
       <div class="muted">{{ _('Not a GST tax invoice') }}</div>
       <div class="muted">{{ _('Generated on') }}: {{ today()|ldate('%d %b %Y') }}</div>
       <div class="muted">{{ _('Booked on') }}: {{ b.created_at[:10]|dmy('%d %b %Y') }}</div>

@@ -70,3 +70,12 @@ document.querySelectorAll("[data-password-toggle]").forEach((button) => {
     button.setAttribute("aria-pressed", String(show));
   });
 });
+
+document.querySelectorAll("[data-history-back]").forEach((link) => {
+  const sameOriginReferrer = document.referrer.startsWith(`${window.location.origin}/`);
+  if (!sameOriginReferrer || window.history.length <= 1) return;
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    window.history.back();
+  });
+});

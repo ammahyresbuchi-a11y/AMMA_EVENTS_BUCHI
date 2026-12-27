@@ -209,13 +209,15 @@ def daily():
            FROM bookings b JOIN customers c ON c.id=b.customer_id
            JOIN booking_items bi ON bi.booking_id=b.id
            WHERE b.start_date<=? AND b.status!='PendingConfirmation'
-           GROUP BY b.id ORDER BY b.start_date,b.id""", (day,)).fetchall()
+           GROUP BY b.id,c.name,c.phone ORDER BY b.start_date,b.id""", (day,)).fetchall()
     deliveries = [b for b in bookings if b["status"] not in ("Returned", "Cancelled") and b["to_send"] > 0]
     collections = [b for b in bookings if b["end_date"] <= day and b["outstanding"] > 0]
     tasks = db.execute(
-        """SELECT a.*,u.name,b.end_date,b.created_at AS booking_created_at
+        """SELECT a.*,u.name AS assigned_to,c.name AS customer,b.end_date,
+                  b.created_at AS booking_created_at
            FROM work_assignments a JOIN users u ON u.id=a.user_id
-           JOIN bookings b ON b.id=a.booking_id WHERE b.start_date<=? AND a.status!='Done'
+           JOIN bookings b ON b.id=a.booking_id JOIN customers c ON c.id=b.customer_id
+           WHERE b.start_date<=? AND a.status!='Done'
            AND b.status!='PendingConfirmation'
            AND b.status NOT IN ('Returned','Cancelled') ORDER BY b.end_date,a.id""", (day,)).fetchall()
     payments = []

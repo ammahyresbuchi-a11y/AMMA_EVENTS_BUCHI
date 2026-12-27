@@ -155,7 +155,9 @@ class PhoneValidationTests(unittest.TestCase):
             created_at = db.execute(
                 "SELECT created_at FROM bookings WHERE id=?", (booking_id,)).fetchone()["created_at"]
             booking_reference = self.db.booking_reference(booking_id, created_at)
-            self.assertIn(f"Booking #{booking_reference}".encode(), booking.data)
+            self.assertIn(f"Booking {booking_reference}_Customer".encode(), booking.data)
+            self.assertIn(
+                f"{booking_reference}_Customer".encode(), self.client.get("/bookings").data)
             line = db.execute("SELECT deposit FROM booking_items WHERE booking_id=?", (booking_id,)).fetchone()
             self.assertEqual(line["deposit"], 0)
             totals = self.db.booking_totals(db, booking_id)
@@ -180,8 +182,11 @@ class PhoneValidationTests(unittest.TestCase):
             db = self.db.get_db()
             totals = self.db.booking_totals(db, booking_id)
             self.assertEqual((totals["total"], totals["paid"], totals["balance"]), (180, 50, 130))
+            summary = self.db.booking_summaries(db, "WHERE b.id=?", (booking_id,))[0]
+            self.assertEqual((summary["charges"], summary["balance"]),
+                             (totals["charges"], totals["balance"]))
         bill = self.client.get(f"/bookings/{booking_id}/invoice").get_data(as_text=True)
-        self.assertIn(f"Rental bill #{booking_reference}", bill)
+        self.assertIn(f"Rental bill {booking_reference}_Customer", bill)
         self.assertNotIn("Legacy refundable deposit", bill)
         for expected in (
             '<td>Rent</td><td class="num">₹100</td>',

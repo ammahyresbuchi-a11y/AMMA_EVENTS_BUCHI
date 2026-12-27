@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ _('Request amendment') }} · #{{ booking_reference }}{% endblock %}
+{% block title %}{{ _('Request amendment') }} · {{ booking_reference }}{% endblock %}
 {% block fab %}{% endblock %}
 {% block content %}
 <p class="muted">{{ _('Approval replaces the booking dates, quantities and quoted charges shown here. Rent is recalculated for the whole amended period, not split into separate periods.') }}</p>

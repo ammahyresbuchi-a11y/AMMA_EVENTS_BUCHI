@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ _('Damage / loss settlement') }} · #{{ booking_reference }}{% endblock %}
+{% block title %}{{ _('Damage / loss settlement') }} · {{ booking_reference }}{% endblock %}
 {% block fab %}{% endblock %}
 {% block content %}
 <p class="muted">{{ _('Damaged return receives items into repair stock. Lost records missing items without marking them returned. Already returned damaged flags items previously received.') }}</p>

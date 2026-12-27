@@ -8,8 +8,8 @@
 </div>
 {% for change in changes %}
 <a class="card change-card" href="{{ url_for('changes.history', booking_id=change.booking_id) }}">
-  <strong>#{{ change.id }} · {{ _('Booking #{n}', n=booking_ref(change.booking_id, change.booking_created_at)) }} · {{ _(change.kind) }}</strong>
-  <div>{{ change.customer }} · {{ _(change.status) }}</div><p>{{ change.reason }}</p>
+  <strong>#{{ change.id }} · {{ _('Booking {n}', n=booking_ref(change.booking_id, change.booking_created_at)) }}_{{ change.customer }} · {{ _(change.kind) }}</strong>
+  <div>{{ _(change.status) }}</div><p>{{ change.reason }}</p>
   <div class="muted">{{ change.requester_name }} · {{ change.created_at }}</div>
 </a>
 {% else %}<div class="card muted">{{ _('No change requests yet.') }}</div>{% endfor %}

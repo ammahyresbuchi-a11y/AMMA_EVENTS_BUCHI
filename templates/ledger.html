@@ -7,7 +7,7 @@
 <p class="muted">{{ _('Current booking balances, not a historical statement. Refunds are not offset against other bookings.') }}</p></div>
 {% for booking, totals in entries %}
 <div class="card">
-  <a href="{{ url_for('booking_view', booking_id=booking.id) }}"><strong>{{ _('Booking #{n}', n=booking_ref(booking.id, booking.created_at)) }}</strong></a> · {{ _(booking.status) }}
+  <a href="{{ url_for('booking_view', booking_id=booking.id) }}"><strong>{{ _('Booking {n}', n=booking_ref(booking.id, booking.created_at)) }}_{{ customer.name }}</strong></a> · {{ _(booking.status) }}
   <p class="muted">{{ booking.start_date|dmy('%d %b %Y') }} → {{ booking.end_date|dmy('%d %b %Y') }}</p>
   <table class="lines">
     <tr><td>{{ _('Total') }}</td><td class="num">{{ totals.total|money }}</td></tr>

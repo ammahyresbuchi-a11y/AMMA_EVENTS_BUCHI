@@ -4,7 +4,7 @@
 {% block content %}
 {% for a in assignments %}
 <div class="card work-card">
-  <strong>{{ _('Booking #{n}', n=booking_ref(a.booking_id, a.booking_created_at)) }} · {{ _(a.event_type) }}</strong>
+  <strong>{{ _('Booking {n}', n=booking_ref(a.booking_id, a.booking_created_at)) }}_{{ a.customer }} · {{ _(a.event_type) }}</strong>
   <p>{{ a.customer }} · <a href="tel:{{ a.phone }}">{{ a.phone }}</a><br>{{ a.address or '' }}</p>
   <div class="muted">{{ a.start_date|dmy('%d %b %Y') }} — {{ a.end_date|dmy('%d %b %Y') }} · {{ _(a.booking_status) }}</div>
   <p>{{ a.task }}</p>

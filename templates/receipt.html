@@ -5,7 +5,7 @@
 <div class="card invoice">
   <h2>{{ _(shop_name) }}</h2><p>{{ shop_address }}{% if shop_phone %}<br>{{ shop_phone }}{% endif %}</p>
   <h3>{{ _('Payment receipt #{n}', n=payment.id) }}</h3>
-  <p>{{ _('Booking #{n}', n=booking_ref(payment.booking_id, payment.booking_created_at)) }} · {{ payment.paid_on|dmy('%d %b %Y') }}</p>
+  <p>{{ _('Booking {n}', n=booking_ref(payment.booking_id, payment.booking_created_at)) }}_{{ payment.name }} · {{ payment.paid_on|dmy('%d %b %Y') }}</p>
   <p><strong>{{ payment.name }}</strong><br>{{ payment.phone }}<br>{{ payment.address or '' }}</p>
   <table class="lines">
     <tr><td>{{ _('Type') }}</td><td>{{ _(payment.kind) }}</td></tr>
